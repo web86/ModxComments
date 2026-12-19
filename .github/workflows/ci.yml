@@ -23,3 +23,5 @@ jobs:
         run: node --check assets/components/modxcomments/js/comments.js
       - name: Check manager JavaScript
         run: node --check assets/components/modxcomments/mgr/js/mgr.js
+      - name: Test comment timestamps
+        run: node --test tests/comment-time.test.js

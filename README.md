@@ -1,6 +1,6 @@
-# ModxComments 1.0.1-pl
+# ModxComments 1.0.2-pl
 
-One transport package for **MODX Revolution 2.8.x and MODX 3.0–3.2.0–3.2**.
+One transport package for **MODX Revolution 2.8.x and MODX 3.0–3.2**.
 
 ModxComments is a cache-safe, AJAX-first threaded comments Extra with a shared frontend and separate compatibility layers for xPDO 2 and xPDO 3.
 
@@ -20,7 +20,7 @@ ModxComments is a cache-safe, AJAX-first threaded comments Extra with a shared f
 - admin/reply email notifications via editable Chunks;
 - root-thread pagination and comment count API;
 - EN/RU frontend lexicon;
-- relative timestamps;
+- relative timestamps for the first seven days, then the full date and time;
 - autoscroll/highlight after posting;
 - lifecycle events;
 - manager CMP.
@@ -59,7 +59,7 @@ php _build/build.transport.php
 The resulting package is:
 
 ```text
-modxcomments-1.0.1-pl
+modxcomments-1.0.2-pl
 ```
 
 Install that same transport ZIP on either MODX 2.8 or MODX 3.0–3.2.
@@ -75,6 +75,8 @@ Use the cached snippet call:
 ```
 
 Comments themselves are loaded over the public AJAX connector, so the resource may remain cached.
+
+Comment dates use the MODX culture and the visitor's local time zone. Hover over a recent timestamp to see the full date and time. No additional Extra is required.
 
 ## Admin identity on the frontend
 

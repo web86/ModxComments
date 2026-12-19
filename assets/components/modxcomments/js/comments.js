@@ -21,6 +21,7 @@
       this.captchaWidget = null;
       this.captchaProvider = '';
       this.relativeFormatter = null;
+      this.dateFormatter = null;
       this.page = 1;
       this.total = 0;
       this.pagination = { page: 1, pages: 1, perPage: 20, totalThreads: 0 };
@@ -39,7 +40,7 @@
         this.user = init.user;
         this.settings = init.settings || this.settings;
         this.i18n = init.i18n || {};
-        this.initRelativeTime();
+        this.initTimeFormatters();
 
         this.renderShell();
         this.bindShellEvents();
@@ -431,7 +432,7 @@
           ${comment.author && comment.author.isAdmin ? `<span class="mc-admin-badge" title="${this.escape(this.t('admin', {}, 'Admin'))}">★ ${this.escape(this.t('admin', {}, 'Admin'))}</span>` : ''}
           <span class="mc-author">${this.escape(comment.author.name || guest)}</span>
           <a class="mc-permalink" href="#comment-${id}" title="${this.escape(this.t('permalink', { id }, `Permalink to comment #${id}`))}">#${id}</a>
-          <time datetime="${this.escape(comment.created)}" title="${this.escape(comment.created)}">${this.escape(this.relativeTime(comment.createdTs, comment.created))}</time>
+          ${this.renderCommentTime(comment)}
           ${comment.localPending && comment.status === 'pending' ? `<span class="mc-pending-badge">${this.escape(this.t('pending', {}, 'Pending'))}</span>` : ''}
           ${comment.edited ? `<span class="mc-edited">${this.escape(this.t('edited', {}, 'edited'))}</span>` : ''}
         </header>
@@ -690,40 +691,40 @@
       this.applyList(list);
     }
 
-    initRelativeTime() {
-      if (!window.Intl || typeof Intl.RelativeTimeFormat !== 'function') return;
+    initTimeFormatters() {
+      if (!window.Intl || typeof Intl.DateTimeFormat !== 'function') return;
 
+      const locale = (this.settings.locale || document.documentElement.lang || 'en').replace(/_/g, '-');
+      const options = { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' };
       try {
-        this.relativeFormatter = new Intl.RelativeTimeFormat(
-          this.settings.locale || document.documentElement.lang || 'en',
-          { numeric: 'auto' }
-        );
+        this.dateFormatter = new Intl.DateTimeFormat(locale, options);
       } catch (error) {
-        this.relativeFormatter = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+        this.dateFormatter = new Intl.DateTimeFormat('en', options);
+      }
+      if (typeof Intl.RelativeTimeFormat === 'function') {
+        this.relativeFormatter = new Intl.RelativeTimeFormat(this.dateFormatter.resolvedOptions().locale, { numeric: 'auto' });
       }
     }
 
-    relativeTime(timestamp, fallback) {
-      const ts = Number(timestamp || 0);
-      if (!ts || !this.relativeFormatter) return fallback || '';
-
-      const seconds = Math.round(ts - (Date.now() / 1000));
-      const absolute = Math.abs(seconds);
-      let value = seconds;
-      let unit = 'second';
-
-      if (absolute >= 86400) {
-        value = Math.round(seconds / 86400);
-        unit = 'day';
-      } else if (absolute >= 3600) {
-        value = Math.round(seconds / 3600);
-        unit = 'hour';
-      } else if (absolute >= 60) {
-        value = Math.round(seconds / 60);
-        unit = 'minute';
+    renderCommentTime(comment) {
+      const ts = Number(comment.createdTs);
+      const date = new Date(ts * 1000);
+      // Both MODX services return 0 when strtotime fails.
+      if (!ts || !Number.isFinite(date.getTime())) {
+        return this.escape(comment.created || '');
       }
 
-      return this.relativeFormatter.format(value, unit);
+      const full = this.dateFormatter ? this.dateFormatter.format(date) : comment.created || '';
+      const age = Math.floor(Date.now() / 1000) - ts;
+      let label = full;
+      if (this.relativeFormatter && age >= 0 && age < 7 * 86400) {
+        if (age >= 86400) label = this.relativeFormatter.format(-Math.floor(age / 86400), 'day');
+        else if (age >= 3600) label = this.relativeFormatter.format(-Math.floor(age / 3600), 'hour');
+        else if (age >= 60) label = this.relativeFormatter.format(-Math.floor(age / 60), 'minute');
+        else label = this.relativeFormatter.format(-age, 'second');
+      }
+
+      return `<time datetime="${date.toISOString()}" title="${this.escape(full)}">${this.escape(label)}</time>`;
     }
 
     scrollToComment(id) {

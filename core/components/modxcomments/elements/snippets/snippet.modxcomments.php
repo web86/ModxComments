@@ -73,7 +73,7 @@ if ($signingKey === '') {
 $resourceToken = hash_hmac('sha256', $resourceId . '|' . $contextKey, $signingKey);
 
 $modx->regClientCSS($assetsUrl . 'css/comments.css');
-$modx->regClientScript($assetsUrl . 'js/comments.js');
+$modx->regClientScript($assetsUrl . 'js/comments.js?v=1.0.2-pl');
 
 return '<div class="modx-comments"'
     . ' data-modx-comments'

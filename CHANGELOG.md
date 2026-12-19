@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.2-pl — Comment timestamps
+- Show the localized date and time once a comment is seven days old. Use the same local time in the tooltip and expose the exact timestamp in the HTML `datetime` attribute.
+- Version the frontend script URL so browsers load the updated formatter after an upgrade.
+- Keep package metadata compatible with three-byte UTF-8 databases.
+
 ## 1.0.1-pl — Stable unified release
 - Promote the unified MODX 2.8 + MODX 3.0–3.2 package to stable.
 - Includes threaded AJAX comments, moderation, guest/authenticated posting, admin identity, edit/delete windows, voting, pagination, email notifications, permanent manager deletion, and pluggable CAPTCHA providers.
@@ -200,7 +205,7 @@
 ## 0.2.0-beta5
 - Require guest email on both frontend and server.
 - Add a hidden honeypot anti-spam field.
-- Add reversible 👍 / 👎 voting with per-user/browser identity.
+- Add reversible upvotes and downvotes with per-user/browser identity.
 - Add editor toolbar with URL insertion and emoji picker.
 - Add reply quote previews in the composer and rendered reply cards.
 - Add a vote table created automatically during package upgrade.
