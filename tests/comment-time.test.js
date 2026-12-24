@@ -17,7 +17,7 @@ async function render(locale, ages, intl = Intl) {
   }));
   const list = { addEventListener() {} };
   const root = {
-    dataset: { api: '/ajax' }, classList: { toggle() {} },
+    dataset: { api: '/ajax', mcTemplates: JSON.stringify(require('./frontend-templates')) }, classList: { toggle() {} },
     querySelector: selector => selector === '[data-mc-list]' ? list : { addEventListener() {} }
   };
   vm.runInNewContext(script, {

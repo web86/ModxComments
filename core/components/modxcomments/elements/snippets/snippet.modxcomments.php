@@ -72,11 +72,18 @@ if ($signingKey === '') {
 
 $resourceToken = hash_hmac('sha256', $resourceId . '|' . $contextKey, $signingKey);
 
+$corePath = $modx->getOption('modxcomments.core_path', null, MODX_CORE_PATH . 'components/modxcomments/');
+require_once $corePath . 'elements/chunks.php';
+// Keep the cacheable markup separate from per-visitor data returned by the connector.
+$templates = json_encode(ModxCommentsChunks::frontend($modx), JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+$templates = str_replace(['[', ']'], ['\u005b', '\u005d'], $templates);
+
 $modx->regClientCSS($assetsUrl . 'css/comments.css');
-$modx->regClientScript($assetsUrl . 'js/comments.js?v=1.0.2-pl');
+$modx->regClientScript($assetsUrl . 'js/comments.js?v=1.1.0-pl');
 
 return '<div class="modx-comments"'
     . ' data-modx-comments'
+    . ' data-mc-templates="' . htmlspecialchars($templates, ENT_QUOTES, 'UTF-8') . '"'
     . ' data-resource="' . $resourceId . '"'
     . ' data-context="' . htmlspecialchars($contextKey, ENT_QUOTES, 'UTF-8') . '"'
     . ' data-resource-token="' . htmlspecialchars($resourceToken, ENT_QUOTES, 'UTF-8') . '"'

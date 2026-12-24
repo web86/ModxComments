@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0-pl — Configurable Chunks
+- Choose a Chunk for each of 15 frontend blocks and four email templates in the modxcomments system settings.
+- Preserve custom selections and edited Chunks on upgrade. Only unchanged managed templates and empty managed categories are removed on uninstall.
+- Keep the cached snippet call, AJAX endpoints and existing comment and vote tables.
+
 ## 1.0.2-pl — Comment timestamps
 - Show the localized date and time once a comment is seven days old. Use the same local time in the tooltip and expose the exact timestamp in the HTML `datetime` attribute.
 - Version the frontend script URL so browsers load the updated formatter after an upgrade.

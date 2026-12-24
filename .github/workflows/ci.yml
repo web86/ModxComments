@@ -15,6 +15,9 @@ jobs:
         run: |
           find core assets _build -type f -name '*.php' -print0 | xargs -0 -n1 php -l
 
+      - name: Test Chunk selection and translations
+        run: php tests/chunks.php
+
   javascript-lint:
     runs-on: ubuntu-latest
     steps:
@@ -23,5 +26,5 @@ jobs:
         run: node --check assets/components/modxcomments/js/comments.js
       - name: Check manager JavaScript
         run: node --check assets/components/modxcomments/mgr/js/mgr.js
-      - name: Test comment timestamps
-        run: node --test tests/comment-time.test.js
+      - name: Test frontend rendering
+        run: node --test tests/*.test.js

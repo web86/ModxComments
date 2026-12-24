@@ -63,6 +63,15 @@ For Google reCAPTCHA, set `modxcomments.recaptcha_version` to `v2` or `v3`. With
 
 Existing installations that used the old Turnstile enable/guests-only switches are migrated automatically to the generic CAPTCHA settings during upgrade.
 
+## Widget templates
+
+1. Open Elements → Chunks → ModxComments → Frontend.
+2. Duplicate a Chunk, for example `ModxCommentsComment` as `SiteComment`. Store the copy in a site category.
+3. In System Settings, filter by the `modxcomments` namespace. Set `modxcomments.tpl_comment` to `SiteComment` without tags.
+4. Keep the field names, data attributes and placeholders in the copy. Clear the MODX cache and reload the page.
+
+The same procedure works for the other `tpl_*` fields and for emails. A blank setting or a missing or empty Chunk falls back to the default. Frontend Chunks are public, cacheable markup. Use only trusted templates without private data. MODX processes them before the browser substitutes comment fields.
+
 ## Email templates
 
 Editable Chunks:
@@ -76,7 +85,7 @@ User changes to these Chunks are preserved during upgrades.
 
 ## Uninstall
 
-Component registration, settings and menu are removed. Comment tables/data are intentionally preserved.
+Uninstall removes the component files, snippet, menu, settings, namespace, events, unchanged managed Chunks and empty managed categories. Custom copies and edited templates stay in MODX along with the comments and votes. Save your selected names before uninstalling if you plan to reinstall. Store custom static files outside the component directories.
 
 ## Security notes
 

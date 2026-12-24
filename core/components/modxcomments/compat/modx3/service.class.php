@@ -1,7 +1,6 @@
 <?php
 use MODX\Revolution\modX;
 use MODX\Revolution\modResource;
-use MODX\Revolution\modChunk;
 use MODX\Revolution\Mail\modMail;
 use MODX\Revolution\Mail\modPHPMailer;
 use ModxComments\Model\Comment;
@@ -573,12 +572,12 @@ class ModxComments
         );
 
         $subject = $this->renderEmailChunk(
-            'ModxCommentsEmailReplySubject',
+            'email_reply_subject',
             $placeholders,
             '[' . $this->modx->getOption('site_name', null, 'Website') . '] New reply to your comment'
         );
         $body = $this->renderEmailChunk(
-            'ModxCommentsEmailReplyBody',
+            'email_reply_body',
             $placeholders,
             $placeholders['author_name'] . " replied to your comment.\n\n" . $placeholders['content'] . "\n\n" . $placeholders['comment_url']
         );
@@ -618,12 +617,12 @@ class ModxComments
         );
 
         $subject = $this->renderEmailChunk(
-            'ModxCommentsEmailAdminSubject',
+            'email_admin_subject',
             $placeholders,
             '[' . $this->modx->getOption('site_name', null, 'Website') . '] New comment (' . $placeholders['status'] . ')'
         );
         $body = $this->renderEmailChunk(
-            'ModxCommentsEmailAdminBody',
+            'email_admin_body',
             $placeholders,
             $placeholders['content'] . "\n\n" . $placeholders['comment_url']
         );
@@ -631,23 +630,10 @@ class ModxComments
         return $this->sendMail($email, $subject, $body);
     }
 
-    protected function renderEmailChunk($name, array $placeholders, $fallback)
+    protected function renderEmailChunk($key, array $placeholders, $fallback)
     {
-        foreach ($placeholders as $key => $value) {
-            if (is_scalar($value) || $value === null) {
-                $placeholders[$key] = str_replace(
-                    array('[[', ']]'),
-                    array('[ [', '] ]'),
-                    (string) $value
-                );
-            }
-        }
-
-        $chunk = $this->modx->getObject(modChunk::class, array('name' => $name));
-        if (!$chunk) return $fallback;
-
-        $rendered = $chunk->process($placeholders);
-        return trim((string) $rendered) !== '' ? (string) $rendered : $fallback;
+        require_once $this->config['corePath'] . 'elements/chunks.php';
+        return ModxCommentsChunks::email($this->modx, $key, $placeholders, $fallback);
     }
 
     protected function sendMail($to, $subject, $body)

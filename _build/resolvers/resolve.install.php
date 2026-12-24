@@ -47,7 +47,74 @@ $saveRequired=function($record,$label) use ($logInstallError){
     return false;
 };
 
+$classPrefix=$isModx3 ? 'MODX\\Revolution\\' : '';
+$chunkClass=$classPrefix.'modChunk';
+$events=array(
+    'ModxCommentsBeforeCommentCreate',
+    'ModxCommentsOnCommentCreate',
+    'ModxCommentsOnCommentUpdate',
+    'ModxCommentsOnCommentDelete',
+    'ModxCommentsOnCommentPublish',
+    'ModxCommentsOnCommentVote'
+);
+
+// File resolvers can already have removed the .tpl files during uninstall.
+// Keep IDs and the original content fingerprints across upgrades. Never use
+// the administrator's selected template names as a list of things to delete.
+$stateKey='modxcomments.installed_elements';
+$stateRecord=$modx->getObject($settingClass,$stateKey);
+$state=$stateRecord ? json_decode($stateRecord->get('value'),true) : [];
+if(!is_array($state)) $state=[];
+$fingerprint=static function($chunk){
+    return hash('sha256',serialize([
+        (int)$chunk->get('id'), (string)$chunk->get('name'), (int)$chunk->get('category'),
+        (string)$chunk->get('description'), (string)$chunk->get('snippet'),
+        (bool)$chunk->get('locked'), (array)$chunk->get('properties'),
+    ]));
+};
+
+$refreshCaches=static function() use ($modx,$logInstallError){
+    $cacheManager=$modx->getCacheManager();
+    if(!$cacheManager){
+        $logInstallError('Could not load cache manager.');
+        return false;
+    }
+    $cacheManager->refresh([
+        'system_settings'=>[],
+        'context_settings'=>[],
+        'lexicon_topics'=>[],
+        'menu'=>[],
+        'resource'=>[],
+    ]);
+    return true;
+};
+
 if($action===$actionUninstall){
+    foreach((array)($state['chunks'] ?? []) as $name=>$hash){
+        if(strpos($name,'ModxComments')!==0) continue;
+        $chunk=$modx->getObject($chunkClass,['name'=>$name]);
+        if($chunk && !$chunk->get('static') && $fingerprint($chunk)===$hash){
+            if(!$chunk->remove()) return false;
+        }
+    }
+
+    // modCategory::remove() also affects child categories and their elements.
+    foreach(['Frontend','ModxComments'] as $name){
+        $id=(int)($state['categories'][$name] ?? 0);
+        if(!$id) continue;
+        $category=$modx->getObject($categoryClass,['id'=>$id,'category'=>$name]);
+        if(!$category || $modx->getCount($categoryClass,['parent'=>$id])) continue;
+        if($modx->getCount($classPrefix.'modAccessCategory',['target'=>$id])) continue;
+        foreach(['modChunk','modSnippet','modPlugin','modTemplate','modTemplateVar'] as $type){
+            if($modx->getCount($classPrefix.$type,['category'=>$id])) continue 2;
+        }
+        if(!$category->remove()) return false;
+    }
+
+    foreach($events as $eventName){
+        $event=$modx->getObject($eventClass,['name'=>$eventName,'groupname'=>'ModxComments']);
+        if($event && !$event->remove()) return false;
+    }
     $menu=$modx->getObject($menuClass,'modxcomments');
     if($menu) $menu->remove();
 
@@ -58,7 +125,7 @@ if($action===$actionUninstall){
     $namespace=$modx->getObject($namespaceClass,'modxcomments');
     if($namespace) $namespace->remove();
 
-    return true;
+    return $refreshCaches();
 }
 
 $corePath=MODX_CORE_PATH.'components/modxcomments/';
@@ -77,6 +144,65 @@ $namespace->set('assets_path','{assets_path}components/modxcomments/');
 if(!$saveRequired($namespace,'namespace modxcomments')){
     return false;
 }
+
+require_once $corePath.'elements/chunks.php';
+$legacyUpgrade=!$stateRecord && $action===constant($transportClass.'::ACTION_UPGRADE');
+$ensureCategory=function($name,$parent) use ($modx,$categoryClass,$saveRequired,&$state){
+    $fields=['category'=>$name,'parent'=>$parent];
+    $category=$modx->getObject($categoryClass,$fields);
+    if(!$category){
+        $category=$modx->newObject($categoryClass);
+        $category->fromArray($fields);
+        if(!$saveRequired($category,'category '.$name)) return 0;
+        $state['categories'][$name]=(int)$category->get('id');
+    }
+    return (int)$category->get('id');
+};
+$rootId=$ensureCategory('ModxComments',0);
+if(!$rootId) return false;
+$frontendId=$ensureCategory('Frontend',$rootId);
+if(!$frontendId) return false;
+$object->set('category',$rootId);
+if(!$saveRequired($object,'snippet ModxComments')) return false;
+
+$templates=ModxCommentsChunks::FRONTEND + ModxCommentsChunks::EMAIL;
+foreach($templates as $key=>$name){
+    $source=ModxCommentsChunks::source($key);
+    if(trim((string)$source)===''){
+        $logInstallError('Missing or empty bundled template: '.$name);
+        return false;
+    }
+    $email=isset(ModxCommentsChunks::EMAIL[$key]);
+    $description=$email ? 'ModxComments email notification template.' : 'ModxComments frontend template.';
+    $chunk=$modx->getObject($chunkClass,['name'=>$name]);
+    if(!$chunk){
+        $chunk=$modx->newObject($chunkClass);
+        $chunk->fromArray([
+            'name'=>$name, 'description'=>$description,
+            'category'=>$email ? $rootId : $frontendId,
+        ]);
+    }else{
+        if($chunk->get('static')) continue;
+        // Pre-1.1 email templates had no ownership record. Only adopt exact
+        // stock copies in the original category during a package upgrade.
+        $legacy=$legacyUpgrade && $email && (int)$chunk->get('category')===$rootId
+            && $chunk->get('description')===$description && $chunk->get('snippet')===$source
+            && !$chunk->get('locked') && !$chunk->get('properties');
+        if(!$legacy && ($state['chunks'][$name] ?? '')!==$fingerprint($chunk)) continue;
+        if($legacy) $state['categories']['ModxComments']=$rootId;
+    }
+    $chunk->set('snippet',$source);
+    if(!$saveRequired($chunk,'chunk '.$name)) return false;
+    $state['chunks'][$name]=$fingerprint($chunk);
+}
+if(!$stateRecord){
+    $stateRecord=$modx->newObject($settingClass);
+    $stateRecord->fromArray([
+        'key'=>$stateKey,'namespace'=>'modxcomments','area'=>'modxcomments_internal','xtype'=>'textarea',
+    ],'',true,true);
+}
+$stateRecord->set('value',json_encode($state));
+if(!$saveRequired($stateRecord,$stateKey)) return false;
 
 $legacyTurnstileEnabled=$modx->getObject($settingClass,'modxcomments.turnstile_enabled');
 $legacyTurnstileGuestsOnly=$modx->getObject($settingClass,'modxcomments.turnstile_guests_only');
@@ -116,6 +242,10 @@ $settings=array(
     'resource_signing_key'=>array('', 'text-password'),
 );
 
+foreach($templates as $key=>$name){
+    $settings['tpl_'.$key]=[$name,'textfield'];
+}
+
 foreach($settings as $key=>$spec){
     $fullKey='modxcomments.'.$key;
     $setting=$modx->getObject($settingClass,$fullKey);
@@ -141,7 +271,7 @@ foreach($settings as $key=>$spec){
 
     $setting->set('xtype',$spec[1]);
     $setting->set('namespace','modxcomments');
-    $setting->set('area','modxcomments');
+    $setting->set('area',strpos($key,'tpl_')===0 ? 'modxcomments_templates' : 'modxcomments');
     if(!$saveRequired($setting,'system setting '.$fullKey)){
         return false;
     }
@@ -326,14 +456,7 @@ foreach($expectedFiles as $expectedPath){
     }
 }
 
-foreach(array(
-    'ModxCommentsBeforeCommentCreate',
-    'ModxCommentsOnCommentCreate',
-    'ModxCommentsOnCommentUpdate',
-    'ModxCommentsOnCommentDelete',
-    'ModxCommentsOnCommentPublish',
-    'ModxCommentsOnCommentVote'
-) as $eventName){
+foreach($events as $eventName){
     $event=$modx->getObject($eventClass,$eventName);
     if(!$event){
         $event=$modx->newObject($eventClass);
@@ -353,18 +476,7 @@ foreach(array(
     }
 }
 
-$cacheManager=$modx->getCacheManager();
-if(!$cacheManager){
-    $logInstallError('Could not load cache manager after installation.');
-    return false;
-}
-$cacheManager->refresh(array(
-    'system_settings'=>array(),
-    'context_settings'=>array(),
-    'lexicon_topics'=>array(),
-    'menu'=>array(),
-    'resource'=>array(),
-));
+if(!$refreshCaches()) return false;
 
 $logInfo=constant($modxClass.'::LOG_LEVEL_INFO');
 $modx->log(

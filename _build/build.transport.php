@@ -50,7 +50,7 @@ $readPackageText=function($path,$fallback) use ($modx){
 };
 
 $builder=new modPackageBuilder($modx);
-$builder->createPackage('modxcomments','1.0.2','pl');
+$builder->createPackage('modxcomments','1.1.0','pl');
 $builder->registerNamespace(
     'modxcomments',
     false,
@@ -58,9 +58,6 @@ $builder->registerNamespace(
     '{core_path}components/modxcomments/',
     '{assets_path}components/modxcomments/'
 );
-
-$category=$modx->newObject('modCategory');
-$category->set('category','ModxComments');
 
 $snippetSource=file_get_contents(
     $root.'/core/components/modxcomments/elements/snippets/snippet.modxcomments.php'
@@ -74,44 +71,13 @@ $snippet->fromArray(array(
     'description'=>'AJAX-first comments for MODX Revolution 2.8 and 3.0-3.2.',
     'snippet'=>trim($snippetSource),
 ),'',true,true);
-$category->addMany($snippet);
-
-$emailChunks=array(
-    'ModxCommentsEmailAdminSubject'=>'email.admin.subject.tpl',
-    'ModxCommentsEmailAdminBody'=>'email.admin.body.tpl',
-    'ModxCommentsEmailReplySubject'=>'email.reply.subject.tpl',
-    'ModxCommentsEmailReplyBody'=>'email.reply.body.tpl',
-);
-
-foreach($emailChunks as $chunkName=>$chunkFile){
-    $chunk=$modx->newObject('modChunk');
-    $chunk->fromArray(array(
-        'name'=>$chunkName,
-        'description'=>'ModxComments email notification template.',
-        'snippet'=>file_get_contents(
-            $root.'/core/components/modxcomments/elements/chunks/'.$chunkFile
-        ),
-    ),'',true,true);
-    $category->addMany($chunk);
-}
-
-$vehicle=$builder->createVehicle($category,array(
+// The resolver owns chunk/category cleanup. Removing a category vehicle would
+// also remove unrelated child categories and detach the site's own elements.
+$vehicle=$builder->createVehicle($snippet,array(
     xPDOTransport::PRESERVE_KEYS=>false,
     xPDOTransport::UPDATE_OBJECT=>true,
-    xPDOTransport::UNIQUE_KEY=>'category',
-    xPDOTransport::RELATED_OBJECTS=>true,
-    xPDOTransport::RELATED_OBJECT_ATTRIBUTES=>array(
-        'Snippets'=>array(
-            xPDOTransport::PRESERVE_KEYS=>false,
-            xPDOTransport::UPDATE_OBJECT=>true,
-            xPDOTransport::UNIQUE_KEY=>'name',
-        ),
-        'Chunks'=>array(
-            xPDOTransport::PRESERVE_KEYS=>false,
-            xPDOTransport::UPDATE_OBJECT=>false,
-            xPDOTransport::UNIQUE_KEY=>'name',
-        ),
-    ),
+    xPDOTransport::UNIQUE_KEY=>'name',
+    xPDOTransport::PREEXISTING_MODE=>xPDOTransport::REMOVE_PREEXISTING,
 ));
 
 $vehicle->resolve('file',array(
@@ -135,11 +101,11 @@ $builder->setPackageAttributes(array(
     ),
     'readme'=>$readPackageText(
         $root.'/_build/package.readme.md',
-        "ModxComments 1.0.2-pl\nSupports MODX Revolution 2.8.x and 3.x.\n"
+        "ModxComments 1.1.0-pl\nSupports MODX Revolution 2.8.x and 3.x.\n"
     ),
     'changelog'=>$readPackageText(
         $root.'/CHANGELOG.md',
-        "ModxComments 1.0.2-pl\nUnified MODX 2.8 + MODX 3 package.\n"
+        "ModxComments 1.1.0-pl\nUnified MODX 2.8 + MODX 3 package.\n"
     ),
     'requires'=>array(
         'php'=>'>=7.4.0',
@@ -149,4 +115,4 @@ $builder->setPackageAttributes(array(
 
 $builder->pack();
 
-echo "Built universal ModxComments 1.0.2-pl transport package for MODX 2.8 + MODX 3.0-3.2.\n";
+echo "Built universal ModxComments 1.1.0-pl transport package for MODX 2.8 + MODX 3.0-3.2.\n";

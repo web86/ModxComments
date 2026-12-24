@@ -1,6 +1,8 @@
-# ModxComments 1.0.2-pl
+# ModxComments 1.1.0-pl
 
 One transport package for **MODX Revolution 2.8.x and MODX 3.0–3.2**.
+
+[Download the universal installer](distr/modxcomments-1.1.0-pl.transport.zip) · [Как изменить оформление и письма](docs/CHUNKS.ru.md)
 
 ModxComments is a cache-safe, AJAX-first threaded comments Extra with a shared frontend and separate compatibility layers for xPDO 2 and xPDO 3.
 
@@ -59,7 +61,7 @@ php _build/build.transport.php
 The resulting package is:
 
 ```text
-modxcomments-1.0.2-pl
+modxcomments-1.1.0-pl
 ```
 
 Install that same transport ZIP on either MODX 2.8 or MODX 3.0–3.2.
@@ -88,6 +90,20 @@ If the browser is not logged into the frontend but has a valid `mgr` session, Mo
 - a member of the `Administrator` group.
 
 Admin-authored comments expose the current MODX profile full name and render with a frontend `★ Admin` badge.
+
+## Widget Chunks
+
+Open **Elements → Chunks → ModxComments → Frontend**. Duplicate `ModxCommentsComment` as `SiteComment` in a site category. Set `modxcomments.tpl_comment` to `SiteComment` in System Settings, then clear the MODX cache. The snippet call stays the same.
+
+For example, add the `review` class alongside `mc-comment` in your copy and put this rule in your site's stylesheet. It adds a green stripe to each card.
+
+```css
+.modx-comments .review {
+  border-inline-start: 4px solid #096b58;
+}
+```
+
+Keep the original data attributes and `{{html.*}}` placeholders so the reply, vote and moderation controls still work. Leave a setting blank to use the default again. The 15 frontend blocks and four email templates can be configured independently. The [Russian guide](docs/CHUNKS.ru.md) includes complete examples, all setting names and upgrade behavior.
 
 ## Email Chunks
 

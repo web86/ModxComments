@@ -4,6 +4,7 @@
   class ModxComments {
     constructor(root) {
       this.root = root;
+      this.templates = JSON.parse(root.dataset.mcTemplates || '{}');
       this.resource = Number(root.dataset.resource || 0);
       this.context = root.dataset.context || 'web';
       this.resourceToken = root.dataset.resourceToken || '';
@@ -11,7 +12,7 @@
       this.csrf = '';
       this.user = { id: 0, authenticated: false, name: '' };
       this.settings = { allowGuests: true, maxDepth: 5, maxLength: 5000, threadsPerPage: 20, captcha: { enabled: false } };
-      this.i18n = {};
+      this.i18n = { comments: 'Comments' };
       this.comments = [];
       this.localPending = [];
       this.parent = 0;
@@ -31,6 +32,10 @@
 
     async init() {
       this.renderShell();
+      if (!this.root.querySelector('[data-mc-list]') || !this.root.querySelector('[data-mc-composer]')) {
+        console.warn('[ModxComments] Check data-mc-list and data-mc-composer in the shell Chunk.');
+        return;
+      }
       this.setLoading(true);
 
       try {
@@ -71,19 +76,20 @@
       return value;
     }
 
+    // Resolve conditions before values. Never parse user text or nested HTML again.
+    template(name, fields = {}, html = {}) {
+      const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key) ? object[key] : '';
+      return this.templates[name]
+        .replace(/{{#(\w+)}}([\s\S]*?){{\/\1}}/g, (_, key, body) => own(fields, key) ? body : '')
+        .replace(/{{(html\.|t\.)?(\w+)}}/g, (_, prefix, key) => {
+          if (prefix === 'html.') return own(html, key);
+          if (prefix === 't.') return this.escape(this.t(key));
+          return this.escape(own(fields, key));
+        });
+    }
+
     renderShell() {
-      this.root.innerHTML = `
-        <div class="mc-heading">
-          <strong data-mc-title>${this.escape(this.t('comments', {}, 'Comments'))}</strong>
-        </div>
-        <div class="mc-loading" data-mc-loading aria-hidden="true">
-          <span></span><span></span><span></span>
-        </div>
-        <div class="mc-list" data-mc-list></div>
-        <nav class="mc-pagination" data-mc-pagination aria-label="Pagination"></nav>
-        <div class="mc-composer" data-mc-composer></div>
-        <div class="mc-status" data-mc-status role="status" aria-live="polite"></div>
-      `;
+      this.root.innerHTML = this.template('shell');
     }
 
     bindShellEvents() {
@@ -108,7 +114,7 @@
         if (action === 'vote-down') this.vote(id, -1, button);
       });
 
-      pagination.addEventListener('click', (event) => {
+      pagination?.addEventListener('click', (event) => {
         const button = event.target.closest('[data-mc-page]');
         if (!button || button.disabled) return;
         this.changePage(Number(button.dataset.mcPage || 1));
@@ -119,97 +125,31 @@
       const composer = this.root.querySelector('[data-mc-composer]');
 
       if (!this.user.authenticated && !this.settings.allowGuests) {
-        composer.innerHTML = `<div class="mc-notice">${this.escape(this.t('sign_in', {}, 'Sign in to leave a comment.'))}</div>`;
+        composer.innerHTML = this.template('notice');
         return;
       }
 
-      const needsGuest = !this.user.authenticated;
       const maxLength = Number(this.settings.maxLength) || 5000;
-
-      composer.innerHTML = `
-        <form class="mc-form" data-mc-form>
-          <div class="mc-form-title">${this.escape(this.t('leave_comment', {}, 'Leave a comment'))}</div>
-
-          <div class="mc-replying" data-mc-replying hidden>
-            <div class="mc-reply-preview">
-              <strong data-mc-reply-label></strong>
-              <span data-mc-reply-excerpt></span>
-            </div>
-            <button type="button" class="mc-link-button" data-mc-cancel-reply>${this.escape(this.t('cancel', {}, 'Cancel'))}</button>
-          </div>
-
-          ${needsGuest ? `
-            <div class="mc-guest-fields">
-              <label>
-                <span>${this.escape(this.t('name', {}, 'Name'))}</span>
-                <input name="author_name" maxlength="190" autocomplete="name" required>
-              </label>
-              <label>
-                <span>${this.escape(this.t('email', {}, 'Email'))}</span>
-                <input name="author_email" type="email" maxlength="254" autocomplete="email" required>
-              </label>
-            </div>
-          ` : ''}
-
-          <div class="mc-honeypot" aria-hidden="true">
-            <label>
-              <span>${this.escape(this.t('website', {}, 'Website'))}</span>
-              <input name="website" type="text" tabindex="-1" autocomplete="off">
-            </label>
-          </div>
-
-          <div class="mc-editor">
-            <div class="mc-toolbar" data-mc-toolbar>
-              <div class="mc-toolbar-main">
-                <button type="button" class="mc-tool" data-mc-link-toggle title="${this.escape(this.t('insert_link', {}, 'Insert link'))}" aria-label="${this.escape(this.t('insert_link', {}, 'Insert link'))}">🔗</button>
-                ${this.frequentEmoji.map((emoji) => `<button type="button" class="mc-tool mc-emoji" data-mc-emoji="${emoji}">${emoji}</button>`).join('')}
-                <button type="button" class="mc-tool" data-mc-emoji-toggle title="${this.escape(this.t('more_emoji', {}, 'More emoji'))}" aria-label="${this.escape(this.t('more_emoji', {}, 'More emoji'))}">＋</button>
-              </div>
-
-              <div class="mc-link-panel" data-mc-link-panel hidden>
-                <label>
-                  <span>${this.escape(this.t('link_text', {}, 'Link text'))}</span>
-                  <input type="text" maxlength="200" placeholder="OpenAI" data-mc-link-text>
-                </label>
-                <label>
-                  <span>${this.escape(this.t('url', {}, 'URL'))}</span>
-                  <input type="url" placeholder="https://example.com" data-mc-link-input>
-                </label>
-                <button type="button" class="mc-btn mc-btn-secondary mc-btn-small" data-mc-link-insert>${this.escape(this.t('insert_link_button', {}, 'Insert link'))}</button>
-              </div>
-
-              <div class="mc-emoji-panel" data-mc-emoji-panel hidden>
-                ${this.moreEmoji.map((emoji) => `<button type="button" class="mc-emoji-choice" data-mc-emoji="${emoji}">${emoji}</button>`).join('')}
-              </div>
-            </div>
-
-            <label class="mc-comment-field">
-              <span class="mc-visually-hidden">${this.escape(this.t('comment', {}, 'Comment'))}</span>
-              <textarea name="content" rows="5" maxlength="${maxLength}" placeholder="${this.escape(this.t('write_comment', {}, 'Write a comment…'))}" required></textarea>
-            </label>
-          </div>
-
-          <div class="mc-form-meta">
-            <span class="mc-counter" data-mc-counter>0 / ${maxLength}</span>
-          </div>
-
-          <div class="mc-captcha" data-mc-captcha></div>
-
-          <div class="mc-actions">
-            <button type="submit" class="mc-btn mc-btn-primary">${this.escape(this.t('post_comment', {}, 'Post comment'))}</button>
-          </div>
-        </form>
-      `;
+      const buttons = (items, classes) => items.map(emoji => this.template('emoji', { emoji, classes })).join('');
+      const toolbar = this.template('toolbar', {}, {
+        frequentEmoji: buttons(this.frequentEmoji, 'mc-tool mc-emoji'),
+        moreEmoji: buttons(this.moreEmoji, 'mc-emoji-choice')
+      });
+      composer.innerHTML = this.template('form', { guest: !this.user.authenticated, maxLength }, { toolbar });
 
       const form = composer.querySelector('[data-mc-form]');
-      const textarea = form.querySelector('textarea[name="content"]');
+      const textarea = form?.querySelector('textarea[name="content"]');
+      if (!textarea) {
+        console.warn('[ModxComments] Check data-mc-form and textarea[name="content"] in the form Chunk.');
+        return;
+      }
       const counter = form.querySelector('[data-mc-counter]');
 
       form.addEventListener('submit', (event) => this.submit(event));
-      composer.querySelector('[data-mc-cancel-reply]').addEventListener('click', () => this.setReply(0));
+      composer.querySelector('[data-mc-cancel-reply]')?.addEventListener('click', () => this.setReply(0));
 
       textarea.addEventListener('input', () => {
-        counter.textContent = `${textarea.value.length} / ${maxLength}`;
+        if (counter) counter.textContent = `${textarea.value.length} / ${maxLength}`;
       });
 
       composer.querySelectorAll('[data-mc-emoji]').forEach((button) => {
@@ -222,22 +162,23 @@
 
       const emojiToggle = composer.querySelector('[data-mc-emoji-toggle]');
       const emojiPanel = composer.querySelector('[data-mc-emoji-panel]');
-      emojiToggle.addEventListener('click', () => {
+      if (emojiToggle && emojiPanel) emojiToggle.addEventListener('click', () => {
         emojiPanel.hidden = !emojiPanel.hidden;
-        composer.querySelector('[data-mc-link-panel]').hidden = true;
+        if (linkPanel) linkPanel.hidden = true;
       });
 
       const linkToggle = composer.querySelector('[data-mc-link-toggle]');
       const linkPanel = composer.querySelector('[data-mc-link-panel]');
       const linkInput = composer.querySelector('[data-mc-link-input]');
       const linkText = composer.querySelector('[data-mc-link-text]');
+      if (!linkToggle || !linkPanel || !linkInput || !linkText) return;
       linkToggle.addEventListener('click', () => {
         linkPanel.hidden = !linkPanel.hidden;
-        emojiPanel.hidden = true;
+        if (emojiPanel) emojiPanel.hidden = true;
         if (!linkPanel.hidden) linkText.focus();
       });
 
-      composer.querySelector('[data-mc-link-insert]').addEventListener('click', () => {
+      composer.querySelector('[data-mc-link-insert]')?.addEventListener('click', () => {
         let url = linkInput.value.trim();
         let label = linkText.value.trim();
 
@@ -314,12 +255,7 @@
       const list = this.root.querySelector('[data-mc-list]');
 
       if (!this.comments.length) {
-        list.innerHTML = `
-          <div class="mc-empty">
-            <div class="mc-empty-title">${this.escape(this.t('no_comments', {}, 'No comments yet'))}</div>
-            <div class="mc-empty-text">${this.escape(this.t('no_comments_text', {}, 'Be the first to join the discussion.'))}</div>
-          </div>
-        `;
+        list.innerHTML = this.template('empty');
         return;
       }
 
@@ -338,125 +274,49 @@
         return;
       }
 
-      target.innerHTML = `
-        <button type="button" class="mc-btn mc-btn-secondary mc-btn-small" data-mc-page="${page - 1}" ${page <= 1 ? 'disabled' : ''}>${this.escape(this.t('previous', {}, 'Previous'))}</button>
-        <span>${this.escape(this.t('page', { page, pages }, `Page ${page} of ${pages}`))}</span>
-        <button type="button" class="mc-btn mc-btn-secondary mc-btn-small" data-mc-page="${page + 1}" ${page >= pages ? 'disabled' : ''}>${this.escape(this.t('next', {}, 'Next'))}</button>
-      `;
+      target.innerHTML = this.template('pagination', {
+        previous: page - 1, next: page + 1, page, pages,
+        prevDisabled: page <= 1 ? 'disabled' : '',
+        nextDisabled: page >= pages ? 'disabled' : '',
+        label: this.t('page', { page, pages }, `Page ${page} of ${pages}`)
+      });
     }
 
     renderComment(comment) {
       const depth = Math.min(Number(comment.depth) || 0, Number(this.settings.maxDepth) || 5);
       const id = Number(comment.id);
+      if (comment.deleted) return this.template('deleted', { id, depth });
 
-      if (comment.deleted) {
-        return `
-          <article id="comment-${id}" class="mc-comment is-deleted" data-comment-id="${id}" style="--mc-depth:${depth}">
-            <div class="mc-deleted"><a class="mc-permalink" href="#comment-${id}">#${id}</a> ${this.escape(this.t('comment_deleted', {}, 'Comment deleted'))}</div>
-          </article>
-        `;
-      }
+      const pending = Boolean(comment.localPending && comment.status === 'pending');
+      const author = comment.author.name || this.t('guest', {}, 'Guest');
+      const header = this.template('header', {
+        id, author, pending, admin: comment.author.isAdmin, edited: comment.edited,
+        initial: author.trim().charAt(0).toUpperCase() || 'G',
+        permalink: this.t('permalink', { id }, `Permalink to comment #${id}`)
+      }, { time: this.renderCommentTime(comment) });
+      const reply = comment.replyTo;
+      const quote = reply ? this.template('quote', {
+        deleted: reply.deleted, visible: !reply.deleted,
+        author: reply.deleted ? '' : reply.author || this.t('guest', {}, 'Guest'),
+        excerpt: reply.deleted ? '' : reply.excerpt || ''
+      }) : '';
 
       if (this.editingId === id) {
-        return `
-          <article id="comment-${id}" class="mc-comment is-editing" data-comment-id="${id}" style="--mc-depth:${depth}">
-            ${this.renderCommentHeader(comment)}
-            ${this.renderReplyQuote(comment)}
-            <div class="mc-inline-panel">
-              <label>
-                <span class="mc-visually-hidden">${this.escape(this.t('edit_comment', {}, 'Edit comment'))}</span>
-                <textarea rows="4" maxlength="${Number(this.settings.maxLength) || 5000}" data-mc-edit-text>${this.escape(comment.content)}</textarea>
-              </label>
-              <div class="mc-inline-actions">
-                <button type="button" class="mc-btn mc-btn-primary mc-btn-small" data-mc-action="save-edit" data-id="${id}">${this.escape(this.t('save', {}, 'Save'))}</button>
-                <button type="button" class="mc-btn mc-btn-secondary mc-btn-small" data-mc-action="cancel-edit" data-id="${id}">${this.escape(this.t('cancel', {}, 'Cancel'))}</button>
-              </div>
-            </div>
-          </article>
-        `;
+        return this.template('edit', {
+          id, depth, content: comment.content, maxLength: Number(this.settings.maxLength) || 5000
+        }, { header, quote });
       }
 
-      const isPendingPreview = Boolean(comment.localPending && comment.status === 'pending');
-      const actions = isPendingPreview ? '' : [
-        comment.canReply ? this.actionButton('reply', id, this.t('reply', {}, 'Reply')) : '',
-        comment.canEdit ? this.actionButton('edit', id, this.t('edit', {}, 'Edit')) : '',
-        comment.canDelete ? this.actionButton('delete', id, this.t('delete', {}, 'Delete'), 'is-danger') : ''
-      ].filter(Boolean).join('');
-
-      const deletePanel = this.deletingId === id ? `
-        <div class="mc-delete-confirm" role="alert">
-          <div>
-            <strong>${this.escape(this.t('delete_question', {}, 'Delete this comment?'))}</strong>
-            <span>${this.escape(this.t('delete_replies', {}, 'Replies will remain in the thread.'))}</span>
-          </div>
-          <div class="mc-inline-actions">
-            <button type="button" class="mc-btn mc-btn-danger mc-btn-small" data-mc-action="confirm-delete" data-id="${id}">${this.escape(this.t('delete', {}, 'Delete'))}</button>
-            <button type="button" class="mc-btn mc-btn-secondary mc-btn-small" data-mc-action="cancel-delete" data-id="${id}">${this.escape(this.t('cancel', {}, 'Cancel'))}</button>
-          </div>
-        </div>
-      ` : '';
-
-      const votes = comment.votes || { up: 0, down: 0, mine: 0 };
-
-      return `
-        <article id="comment-${id}" class="mc-comment ${isPendingPreview ? 'is-pending-preview' : ''}" data-comment-id="${id}" style="--mc-depth:${depth}">
-          ${this.renderCommentHeader(comment)}
-          ${this.renderReplyQuote(comment)}
-          <div class="mc-content">${comment.contentHtml}</div>
-
-          ${isPendingPreview ? `
-            <div class="mc-pending-note">${this.escape(this.t('awaiting_moderation', {}, 'Awaiting moderation'))}</div>
-          ` : `
-            <div class="mc-comment-footer">
-              <div class="mc-comment-actions">${actions}</div>
-              <div class="mc-votes" aria-label="${this.escape(this.t('comment_rating', {}, 'Comment rating'))}">
-                <button type="button" class="mc-vote ${Number(votes.mine) === 1 ? 'is-active' : ''}" data-mc-action="vote-up" data-id="${id}" title="${this.escape(this.t('like', {}, 'Like'))}">👍 <span>${Number(votes.up) || 0}</span></button>
-                <button type="button" class="mc-vote ${Number(votes.mine) === -1 ? 'is-active' : ''}" data-mc-action="vote-down" data-id="${id}" title="${this.escape(this.t('dislike', {}, 'Dislike'))}">👎 <span>${Number(votes.down) || 0}</span></button>
-              </div>
-            </div>
-          `}
-
-          ${deletePanel}
-        </article>
-      `;
-    }
-
-    renderCommentHeader(comment) {
-      const guest = this.t('guest', {}, 'Guest');
-      const initial = this.escape((comment.author.name || guest).trim().charAt(0).toUpperCase() || 'G');
-      const id = Number(comment.id);
-
-      return `
-        <header class="mc-comment-header">
-          <span class="mc-avatar" aria-hidden="true">${initial}</span>
-          ${comment.author && comment.author.isAdmin ? `<span class="mc-admin-badge" title="${this.escape(this.t('admin', {}, 'Admin'))}">★ ${this.escape(this.t('admin', {}, 'Admin'))}</span>` : ''}
-          <span class="mc-author">${this.escape(comment.author.name || guest)}</span>
-          <a class="mc-permalink" href="#comment-${id}" title="${this.escape(this.t('permalink', { id }, `Permalink to comment #${id}`))}">#${id}</a>
-          ${this.renderCommentTime(comment)}
-          ${comment.localPending && comment.status === 'pending' ? `<span class="mc-pending-badge">${this.escape(this.t('pending', {}, 'Pending'))}</span>` : ''}
-          ${comment.edited ? `<span class="mc-edited">${this.escape(this.t('edited', {}, 'edited'))}</span>` : ''}
-        </header>
-      `;
-    }
-
-    renderReplyQuote(comment) {
-      const reply = comment.replyTo;
-      if (!reply) return '';
-
-      if (reply.deleted) {
-        return `<div class="mc-quote is-deleted">${this.escape(this.t('reply_deleted', {}, 'Reply to a deleted comment'))}</div>`;
-      }
-
-      return `
-        <div class="mc-quote">
-          <strong>${this.escape(reply.author || this.t('guest', {}, 'Guest'))}</strong>
-          <span>${this.escape(reply.excerpt || '')}</span>
-        </div>
-      `;
-    }
-
-    actionButton(action, id, label, extraClass = '') {
-      return `<button type="button" class="mc-action ${extraClass}" data-mc-action="${action}" data-id="${id}">${this.escape(label)}</button>`;
+      const votes = comment.votes || {};
+      const footer = pending ? '' : this.template('footer', {
+        id, canReply: comment.canReply, canEdit: comment.canEdit, canDelete: comment.canDelete,
+        up: Number(votes.up) || 0, down: Number(votes.down) || 0,
+        liked: Number(votes.mine) === 1, disliked: Number(votes.mine) === -1
+      });
+      return this.template('comment', { id, depth, pending, author }, {
+        header, quote, footer, content: comment.contentHtml,
+        deletePanel: this.deletingId === id ? this.template('delete', { id }) : ''
+      });
     }
 
     setReply(id) {
@@ -724,7 +584,7 @@
         else label = this.relativeFormatter.format(-age, 'second');
       }
 
-      return `<time datetime="${date.toISOString()}" title="${this.escape(full)}">${this.escape(label)}</time>`;
+      return this.template('time', { iso: date.toISOString(), full, label });
     }
 
     scrollToComment(id) {
@@ -954,7 +814,7 @@
 
   function boot() {
     document.querySelectorAll('[data-modx-comments]').forEach((root) => {
-      if (root.dataset.initialized) return;
+      if (root.dataset.initialized || !root.dataset.mcTemplates) return;
       root.dataset.initialized = '1';
       new ModxComments(root).init();
     });
