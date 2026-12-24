@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.2.1-pl — Manager upgrade fix
+- Render the shared moderation workspace directly on MODX 2 and 3. A previously opened Comments page could otherwise stay blank after upgrading from 1.1.0-pl because Smarty reused its compiled empty template.
+- Refresh the Manager event map when installing or removing the resource editor tab.
+- Report an incomplete workspace template in the Manager. No global cache deletion or data migration is required.
+
+## 1.2.0-pl — Manager moderation
+- Moderate a single resource from the Comments tab of its editor. Load data only when the tab opens.
+- Search as you type and filter by status with live counts. Remember the status, density and page size in the browser.
+- Open a thread alongside the list, inspect votes and reply to published comments as the signed-in administrator. On narrow screens the thread uses the full workspace.
+- Moderate individual comments or a selection. Preview the total number of comments before permanent deletion and reject stale confirmations.
+- Resolve public comment links to the correct thread page after loading the AJAX widget.
+- Share the English and Russian workspace across MODX 2 and 3. Keep existing Chunks, moderation settings, comments and votes on upgrade.
+
 ## 1.1.0-pl — Configurable Chunks
 - Choose a Chunk for each of 15 frontend blocks and four email templates in the modxcomments system settings.
 - Preserve custom selections and edited Chunks on upgrade. Only unchanged managed templates and empty managed categories are removed on uninstall.

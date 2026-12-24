@@ -79,7 +79,7 @@ $templates = json_encode(ModxCommentsChunks::frontend($modx), JSON_UNESCAPED_UNI
 $templates = str_replace(['[', ']'], ['\u005b', '\u005d'], $templates);
 
 $modx->regClientCSS($assetsUrl . 'css/comments.css');
-$modx->regClientScript($assetsUrl . 'js/comments.js?v=1.1.0-pl');
+$modx->regClientScript($assetsUrl . 'js/comments.js?v=1.2.0-pl');
 
 return '<div class="modx-comments"'
     . ' data-modx-comments'

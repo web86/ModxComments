@@ -1,10 +1,14 @@
-# ModxComments 1.1.0-pl
+# ModxComments 1.2.1-pl
 
 One transport package for **MODX Revolution 2.8.x and MODX 3.0–3.2**.
 
-[Download the universal installer](distr/modxcomments-1.1.0-pl.transport.zip) · [Как изменить оформление и письма](docs/CHUNKS.ru.md)
+[Download the universal installer](distr/modxcomments-1.2.1-pl.transport.zip) · [Модерация и вкладка ресурса](docs/MANAGER.ru.md) · [Как изменить оформление и письма](docs/CHUNKS.ru.md) · [Перенос на другой домен](docs/MIGRATION.ru.md)
 
 ModxComments is a cache-safe, AJAX-first threaded comments Extra with a shared frontend and separate compatibility layers for xPDO 2 and xPDO 3.
+
+## Upgrading to 1.2.1-pl
+
+Install the [transport ZIP](distr/modxcomments-1.2.1-pl.transport.zip) over your existing package and reload the Manager. Keep the existing `[[ModxComments]]` call. This update fixes a blank Comments page after upgrades and refreshes the resource tab registration. See the [installation guide](docs/INSTALL.md) and [changelog](CHANGELOG.md).
 
 ## Highlights
 
@@ -25,7 +29,19 @@ ModxComments is a cache-safe, AJAX-first threaded comments Extra with a shared f
 - relative timestamps for the first seven days, then the full date and time;
 - autoscroll/highlight after posting;
 - lifecycle events;
-- manager CMP.
+- responsive moderation with a thread inspector, administrator replies and bulk actions in English and Russian.
+
+## Moderation in the Manager
+
+Open **Extras → Comments** as a sudo user or a member of Administrator. Search by name, email or comment text. Status counts reflect the search across all pages. The browser remembers the active status, page size and density.
+
+The **Comments** tab on a saved resource loads only that resource's comments when you open it. Counts, search and bulk actions use the same scope. Replies and moderation are applied immediately and independently of the resource's Save button. The tab uses the same administrator permissions as Extras → Comments.
+
+Click a message to open its discussion. Use the row buttons or the three-dot menu for moderation. Press `/` within the workspace to focus search and `Esc` to close the menu or discussion. On a narrow workspace the discussion fills the list area. Click an email address to copy it.
+
+Manager replies to published comments go live immediately under your account. The usual length, depth and rate limits apply. The public CAPTCHA is skipped for this authenticated manager action.
+
+The header checkbox selects the current page. **Delete** erases the text and keeps the replies. **Delete permanently** removes the selected comments, descendants on every page and their votes. Review the combined count before confirming. A change to the set of affected comments requires a new confirmation.
 
 ## Supported MODX lines
 
@@ -50,18 +66,16 @@ modxcomments_votes
 
 ## Universal package build
 
-Build the universal transport on a **MODX 2.8.x installation**:
+Run the build from the 1.2.1-pl source directory with a local `config.core.php` pointing to a **MODX 2.8.x installation**.
 
 ```bash
-git checkout unified
-git pull
 php _build/build.transport.php
 ```
 
 The resulting package is:
 
 ```text
-modxcomments-1.1.0-pl
+core/packages/modxcomments-1.2.1-pl.transport.zip
 ```
 
 Install that same transport ZIP on either MODX 2.8 or MODX 3.0–3.2.
@@ -133,7 +147,7 @@ ModxCommentsOnCommentVote
 - `main` — legacy MODX 2 reference line.
 - `modx3` — legacy MODX 3.0–3.2 reference line.
 
-Ready-to-install transport ZIP archives can be placed in `distr/`.
+The [distribution directory](distr/README.md) contains the installer and its SHA-256 checksum.
 
 
 ### MODX 3.3 note

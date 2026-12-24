@@ -52,12 +52,13 @@
         this.setLoading(true);
         this.renderForm();
 
-        const list = await this.request('web/comment/getlist', {
-          resource: this.resource,
-          page: 1
-        });
+        const anchor = /^#comment-([1-9]\d{0,9})$/.exec(window.location.hash);
+        const params = { resource: this.resource, page: 1 };
+        if (anchor) params.target = Number(anchor[1]);
+        const list = await this.request('web/comment/getlist', params);
 
         this.applyList(list);
+        if (anchor) this.scrollToComment(params.target);
         await this.initCaptcha();
       } catch (error) {
         this.showStatus(this.humanError(error), true);

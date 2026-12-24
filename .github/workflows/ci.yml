@@ -17,6 +17,8 @@ jobs:
 
       - name: Test Chunk selection and translations
         run: php tests/chunks.php
+      - name: Test Manager rendering after upgrades
+        run: php tests/manager-controller.php
 
   javascript-lint:
     runs-on: ubuntu-latest

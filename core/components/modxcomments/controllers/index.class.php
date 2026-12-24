@@ -41,21 +41,21 @@ class ModxcommentsIndexManagerController extends ModxCommentsManagerControllerBa
             MODX_ASSETS_URL.'components/modxcomments/'
         );
 
-        $this->addCss($assetsUrl.'mgr/css/mgr.css');
-        $this->addJavascript($assetsUrl.'mgr/js/mgr.js');
-        $this->addHtml(
-            '<script type="text/javascript">Ext.onReady(function(){'
-            .'MODx.add({xtype:"modxcomments-panel-home"});'
-            .'});</script>'
-        );
+        $this->addCss($assetsUrl.'mgr/css/mgr.css?v=1.2.1-pl');
+        $this->addJavascript($assetsUrl.'mgr/js/mgr.js?v=1.2.1-pl');
     }
 
-    public function getTemplateFile()
+    public function process(array $scriptProperties = [])
     {
-        return $this->modx->getOption(
-            'modxcomments.core_path',
-            null,
-            MODX_CORE_PATH.'components/modxcomments/'
-        ).'elements/templates/home.tpl';
+        // Both Manager versions accept HTML from process(). The shared shell is
+        // static. Smarty can otherwise reuse a compiled pre-1.2 empty container
+        // when the transport restores an older file timestamp on upgrade.
+        $file = dirname(__DIR__) . '/elements/templates/home.tpl';
+        $html = is_readable($file) ? file_get_contents($file) : false;
+        if (!$html || strpos($html, 'class="mcm"') === false) {
+            $this->failure($this->modx->lexicon('modxcomments.manager_markup_error'));
+            return '';
+        }
+        return $html;
     }
 }

@@ -184,7 +184,7 @@ class ModxComments
         return function_exists('hash_equals') ? hash_equals($known, $token) : $known === $token;
     }
 
-    public function getComments($resourceId, $contextKey, $page = 1, $perPage = null, $resourceToken = '')
+    public function getComments($resourceId, $contextKey, $page = 1, $perPage = null, $resourceToken = '', $targetId = 0)
     {
         $resourceId = (int) $resourceId;
         $page = max(1, (int) $page);
@@ -200,6 +200,23 @@ class ModxComments
             'parent_id' => 0,
             'status:IN' => array('published', 'deleted'),
         );
+
+        // Resolve a permalink against the same visibility and ordering as the list.
+        if ($targetId > 0) {
+            $visible = $rootCriteria;
+            unset($visible['parent_id']);
+            $target = $this->modx->getObject('ModxCommentsComment', $visible + ['id' => (int) $targetId]);
+            if ($target) {
+                $threadId = (int) $target->get('thread_id') ?: (int) $target->get('id');
+                $root = $this->modx->getObject('ModxCommentsComment', $rootCriteria + ['id' => $threadId]);
+                if ($root) {
+                    $created = $root->get('createdon');
+                    $before = $this->modx->getCount('ModxCommentsComment', $rootCriteria + ['createdon:>' => $created]);
+                    $before += $this->modx->getCount('ModxCommentsComment', $rootCriteria + ['createdon' => $created, 'id:>' => $threadId]);
+                    $page = 1 + intdiv($before, $perPage);
+                }
+            }
+        }
 
         $totalThreads = (int) $this->modx->getCount('ModxCommentsComment', $rootCriteria);
         $pages = max(1, (int) ceil($totalThreads / $perPage));

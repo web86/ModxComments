@@ -1,4 +1,4 @@
-# Public API contract — 1.0.0-rc1
+# ModxComments API — 1.2.1-pl
 
 Base URL: `/assets/components/modxcomments/connector.php`
 
@@ -39,8 +39,9 @@ Parameters:
 - `resource_token`
 - `page` — root-thread page, default 1
 - `per_page` — optional override, maximum 100
+- `target` — optional public comment ID from a permalink. Its thread determines the page if visible.
 
-Only published/deleted resources that the current visitor may view are accepted.
+The resource must be published, accessible and not deleted. Only published comments and deleted placeholders appear in the public thread.
 
 Returns:
 
@@ -97,7 +98,20 @@ It requires:
 - sudo or Administrator-group membership;
 - a valid MODX `HTTP_MODAUTH` token.
 
-Comment status and removal mutations accept POST only.
+Use `/assets/components/modxcomments/mgr-connector.php` with an `action` from the following table. Use POST for all mutations.
+
+| Action | Method | Parameters and response |
+| --- | --- | --- |
+| `mgr/comment/getlist` | GET or POST | `query`, `status`, `start`, `limit` up to 100. Returns top-level `results`, `total`, `counts`, `start`, `today`, `yesterday`. |
+| `mgr/comment/thread` | GET or POST | `id` and optional zero-based `page`. Defaults to the page containing the target. Up to 30 full messages per page. |
+| `mgr/comment/reply` | POST | Published parent `id` and `content`. Returns the published reply ID. |
+| `mgr/comment/status` | POST | `ids` and `status` of published, pending or spam. Deleted items stay deleted. |
+| `mgr/comment/remove` | POST | `ids`. Erases text and leaves a placeholder. |
+| `mgr/comment/hardremove` | POST | Send `ids` to preview `object.affected`. After explicit user confirmation, repeat with the same IDs and `confirm` from the preview. If the set changes, request a new preview. |
+
+The resource editor includes the optional positive integer `resource` in every manager request. It scopes results and counts and restricts target IDs for threads, replies, status changes and both deletion modes. Omitting it opens the global administrator view.
+
+For these actions `ids` is a comma-separated list of up to 100 positive integers. A single `id` also works. Thread and mutation results are under `object`.
 
 ## Content security
 

@@ -1,4 +1,4 @@
-# ModxComments 1.1.0-pl — installation
+# ModxComments 1.2.1-pl — installation
 
 ## Compatibility
 
@@ -7,20 +7,22 @@ The same transport package supports:
 - MODX Revolution 2.8.x
 - MODX Revolution 3.0–3.2
 
+[Download the installer](../distr/modxcomments-1.2.1-pl.transport.zip) · [SHA-256 checksum](../distr/README.md) · [Перенос на другой домен](MIGRATION.ru.md)
+
+If the Comments page is blank after upgrading to 1.2.0-pl, install 1.2.1-pl over the existing package. Reopen **Extras → Comments**. The new controller loads the workspace even if the old compiled Smarty template is still cached.
+
 ## Building the universal transport
 
-Build on MODX 2.8.x:
+Build from the 1.2.1-pl source directory. The local `config.core.php` must point to a MODX 2.8.x installation.
 
 ```bash
-git checkout unified
-git pull
 php _build/build.transport.php
 ```
 
 Output:
 
 ```text
-modxcomments-1.1.0-pl
+core/packages/modxcomments-1.2.1-pl.transport.zip
 ```
 
 Use the **same ZIP** on MODX 2 or MODX 3.0–3.2.
@@ -41,7 +43,7 @@ Existing `modxcomments_comments` and `modxcomments_votes` data are preserved dur
 
 Do not replace a transport ZIP with another build that has the same MODX package signature. MODX 2 caches the unpacked transport under `core/packages/<signature>/` and may continue installing the previously unpacked build even when the ZIP contents changed.
 
-Every distributable build must use a new release/signature. The current stable release is `modxcomments-1.1.0-pl`.
+Every distributable build must use a new release/signature. The current stable release is `modxcomments-1.2.1-pl`.
 
 ## Runtime compatibility
 
@@ -66,6 +68,18 @@ core/components/modxcomments/src/Processors/
 ```
 
 The public and manager connectors choose the correct implementation automatically.
+
+## Moderation in the Manager
+
+Open **Extras → Comments** as a sudo user or a member of Administrator. Search by name, email or comment text. Status counts reflect the search across all pages. The browser remembers the active status, page size and density.
+
+The **Comments** tab on a saved resource loads only that resource's comments when you open it. Counts, search and bulk actions use the same scope. Replies and moderation are applied immediately and independently of the resource's Save button. The tab uses the same administrator permissions as Extras → Comments.
+
+Click a message to open its discussion. Use the row buttons or the three-dot menu for moderation. Press `/` within the workspace to focus search and `Esc` to close the menu or discussion. On a narrow workspace the discussion fills the list area. Click an email address to copy it.
+
+Manager replies to published comments go live immediately under your account. The usual length, depth and rate limits apply. The public CAPTCHA is skipped for this authenticated manager action.
+
+The header checkbox selects the current page. **Delete** erases the text and keeps the replies. **Delete permanently** removes the selected comments, descendants on every page and their votes. Review the combined count before confirming. A change to the set of affected comments requires a new confirmation.
 
 ## Manager login on the frontend
 

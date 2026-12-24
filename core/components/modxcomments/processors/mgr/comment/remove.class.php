@@ -1,29 +1,13 @@
 <?php
+require_once dirname(__DIR__, 3) . '/model/modxcomments/manager.class.php';
+
 class ModxCommentsMgrCommentRemoveProcessor extends modProcessor
 {
-    public function process()
-    {
-        if (
-            !$this->modx->user
-            || !(
-                (bool) $this->modx->user->get('sudo')
-                || $this->modx->user->isMember('Administrator')
-            )
-        ) {
-            return $this->failure('access_denied');
-        }
-        $id=(int)$this->getProperty('id',0);
-        $corePath=$this->modx->getOption('modxcomments.core_path',null,MODX_CORE_PATH.'components/modxcomments/');
-        $this->modx->addPackage('modxcomments',$corePath.'model/');
-        $comment=$this->modx->getObject('ModxCommentsComment',$id);
-        if(!$comment) return $this->failure('comment_not_found');
+    use ModxCommentsManagerActions;
 
-        $comment->set('status','deleted');
-        $comment->set('deletedon',date('Y-m-d H:i:s'));
-        $comment->set('content','');
-        $comment->set('content_html','');
-        $comment->set('content_hash','');
-        return $comment->save() ? $this->success() : $this->failure('comment_delete_failed');
-    }
+    private const MC_CORE = '';
+    private const MC_COMMENT = 'ModxCommentsComment';
+    private const MC_VOTE = 'ModxCommentsVote';
+    private const MC_OPERATION = 'remove';
 }
 return 'ModxCommentsMgrCommentRemoveProcessor';

@@ -49,6 +49,9 @@ $saveRequired=function($record,$label) use ($logInstallError){
 
 $classPrefix=$isModx3 ? 'MODX\\Revolution\\' : '';
 $chunkClass=$classPrefix.'modChunk';
+$pluginClass=$classPrefix.'modPlugin';
+$bindingClass=$classPrefix.'modPluginEvent';
+$tabEvent='OnDocFormPrerender';
 $events=array(
     'ModxCommentsBeforeCommentCreate',
     'ModxCommentsOnCommentCreate',
@@ -81,15 +84,28 @@ $refreshCaches=static function() use ($modx,$logInstallError){
     }
     $cacheManager->refresh([
         'system_settings'=>[],
-        'context_settings'=>[],
+        // Both versions only regenerate the plugin event map for named contexts.
+        'context_settings'=>['contexts'=>['mgr']],
         'lexicon_topics'=>[],
         'menu'=>[],
+        'scripts'=>[],
         'resource'=>[],
     ]);
     return true;
 };
 
+$tabPlugin=!empty($state['resourceTab']['id'])
+    ? $modx->getObject($pluginClass,(int)$state['resourceTab']['id']) : null;
+$tabFingerprint=static function($plugin){
+    return hash('sha256',serialize([$plugin->get('name'),$plugin->get('plugincode'),(bool)$plugin->get('static')]));
+};
+$ownsTab=$tabPlugin && ($state['resourceTab']['hash'] ?? '')===$tabFingerprint($tabPlugin);
 if($action===$actionUninstall){
+    if($ownsTab){
+        $binding=$modx->getObject($bindingClass,['pluginid'=>$tabPlugin->get('id'),'event'=>$tabEvent]);
+        if($binding && !$binding->remove()) return false;
+        if(!$tabPlugin->remove()) return false;
+    }
     foreach((array)($state['chunks'] ?? []) as $name=>$hash){
         if(strpos($name,'ModxComments')!==0) continue;
         $chunk=$modx->getObject($chunkClass,['name'=>$name]);
@@ -164,6 +180,31 @@ $frontendId=$ensureCategory('Frontend',$rootId);
 if(!$frontendId) return false;
 $object->set('category',$rootId);
 if(!$saveRequired($object,'snippet ModxComments')) return false;
+
+// Install a small stable loader. Leave existing site plugins and edited copies alone.
+if(!$tabPlugin){
+    $name='ModxCommentsResourceTab';
+    for($suffix=2; $modx->getObject($pluginClass,['name'=>$name]); $suffix++){
+        $name='ModxCommentsResourceTab'.$suffix;
+    }
+    $tabPlugin=$modx->newObject($pluginClass);
+    $tabPlugin->fromArray([
+        'name'=>$name, 'category'=>$rootId, 'description'=>'ModxComments resource editor tab.',
+        'plugincode'=>"if (is_file(MODX_CORE_PATH.'components/modxcomments/elements/plugins/resource-tab.php')) "
+            ."require MODX_CORE_PATH.'components/modxcomments/elements/plugins/resource-tab.php';",
+    ]);
+    if(!$saveRequired($tabPlugin,'resource editor plugin')) return false;
+    $state['resourceTab']=['id'=>(int)$tabPlugin->get('id'),'hash'=>$tabFingerprint($tabPlugin)];
+    $ownsTab=true;
+}
+if($ownsTab){
+    $criteria=['pluginid'=>(int)$tabPlugin->get('id'),'event'=>$tabEvent];
+    if(!$modx->getObject($bindingClass,$criteria)){
+        $binding=$modx->newObject($bindingClass);
+        $binding->fromArray($criteria,'',true,true);
+        if(!$saveRequired($binding,'resource editor plugin event')) return false;
+    }
+}
 
 $templates=ModxCommentsChunks::FRONTEND + ModxCommentsChunks::EMAIL;
 foreach($templates as $key=>$name){

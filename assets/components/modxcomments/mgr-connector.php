@@ -66,56 +66,17 @@ if(!$tokenValid){
 
 $action=isset($input['action'])?(string)$input['action']:'';
 
-$routes=array(
-    'mgr/comment/getlist'=>array(
-        'methods'=>array('GET','POST'),
-        'modx2'=>'mgr/comment/getlist',
-        'modx3'=>'ModxComments\\Processors\\Mgr\\Comment\\GetList',
-        'file'=>$corePath.'src/Processors/Mgr/Comment/GetList.php',
-    ),
-    'ModxComments\\Processors\\Mgr\\Comment\\GetList'=>array(
-        'methods'=>array('GET','POST'),
-        'modx2'=>'mgr/comment/getlist',
-        'modx3'=>'ModxComments\\Processors\\Mgr\\Comment\\GetList',
-        'file'=>$corePath.'src/Processors/Mgr/Comment/GetList.php',
-    ),
-    'mgr/comment/status'=>array(
-        'methods'=>array('POST'),
-        'modx2'=>'mgr/comment/status',
-        'modx3'=>'ModxComments\\Processors\\Mgr\\Comment\\Status',
-        'file'=>$corePath.'src/Processors/Mgr/Comment/Status.php',
-    ),
-    'ModxComments\\Processors\\Mgr\\Comment\\Status'=>array(
-        'methods'=>array('POST'),
-        'modx2'=>'mgr/comment/status',
-        'modx3'=>'ModxComments\\Processors\\Mgr\\Comment\\Status',
-        'file'=>$corePath.'src/Processors/Mgr/Comment/Status.php',
-    ),
-    'mgr/comment/remove'=>array(
-        'methods'=>array('POST'),
-        'modx2'=>'mgr/comment/remove',
-        'modx3'=>'ModxComments\\Processors\\Mgr\\Comment\\Remove',
-        'file'=>$corePath.'src/Processors/Mgr/Comment/Remove.php',
-    ),
-    'ModxComments\\Processors\\Mgr\\Comment\\Remove'=>array(
-        'methods'=>array('POST'),
-        'modx2'=>'mgr/comment/remove',
-        'modx3'=>'ModxComments\\Processors\\Mgr\\Comment\\Remove',
-        'file'=>$corePath.'src/Processors/Mgr/Comment/Remove.php',
-    ),
-    'mgr/comment/hardremove'=>array(
-        'methods'=>array('POST'),
-        'modx2'=>'mgr/comment/hardremove',
-        'modx3'=>'ModxComments\\Processors\\Mgr\\Comment\\HardRemove',
-        'file'=>$corePath.'src/Processors/Mgr/Comment/HardRemove.php',
-    ),
-    'ModxComments\\Processors\\Mgr\\Comment\\HardRemove'=>array(
-        'methods'=>array('POST'),
-        'modx2'=>'mgr/comment/hardremove',
-        'modx3'=>'ModxComments\\Processors\\Mgr\\Comment\\HardRemove',
-        'file'=>$corePath.'src/Processors/Mgr/Comment/HardRemove.php',
-    ),
-);
+$routes=[];
+foreach(['GetList','Thread','Reply','Status','Remove','HardRemove'] as $processor){
+    $legacy='mgr/comment/'.strtolower($processor);
+    $class='ModxComments\\Processors\\Mgr\\Comment\\'.$processor;
+    $routes[$legacy]=$routes[$class]=[
+        'methods'=>in_array($processor,['GetList','Thread'],true) ? ['GET','POST'] : ['POST'],
+        'modx2'=>$legacy,
+        'modx3'=>$class,
+        'file'=>$corePath.'src/Processors/Mgr/Comment/'.$processor.'.php',
+    ];
+}
 
 if(!isset($routes[$action])){
     http_response_code(404);

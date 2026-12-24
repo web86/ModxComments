@@ -10,6 +10,18 @@
 
 Existing `modxcomments_comments` and `modxcomments_votes` data are preserved during upgrades.
 
+## Moderation in the Manager
+
+Open **Extras → Comments** as a sudo user or a member of Administrator. Search by name, email or comment text. Status counts reflect the search across all pages. The browser remembers the active status, page size and density.
+
+The **Comments** tab on a saved resource loads only that resource's comments when you open it. Counts, search and bulk actions use the same scope. Replies and moderation are applied immediately and independently of the resource's Save button. The tab uses the same administrator permissions as Extras → Comments.
+
+Click a message to open its discussion. Use the row buttons or the three-dot menu for moderation. Press `/` within the workspace to focus search and `Esc` to close the menu or discussion. On a narrow workspace the discussion fills the list area. Click an email address to copy it.
+
+Manager replies to published comments go live immediately under your account. The usual length, depth and rate limits apply. The public CAPTCHA is skipped for this authenticated manager action.
+
+The header checkbox selects the current page. **Delete** erases the text and keeps the replies. **Delete permanently** removes the selected comments, descendants on every page and their votes. Review the combined count before confirming. A change to the set of affected comments requires a new confirmation.
+
 ## Manager login on the frontend
 
 When no normal web-context login exists, a valid manager session is accepted for frontend commenting only when the manager user is sudo or belongs to Administrator.
